@@ -803,15 +803,15 @@ def check_predict_input(
             if len(unknown_levels) != 0 and last_window is not None and encoding is not None:
                 if encoding == 'onehot':
                     warnings.warn(
-                        (f"`levels` {unknown_levels} were not included in training. The resulting "
-                         f"one-hot encoded columns for this feature will be all zeros."),
+                        (f"`levels` {unknown_levels} were not included in training. "
+                         f"Unknown levels are encoded as NaN, which may cause the "
+                         f"prediction to fail if the regressor does not accept NaN values."),
                          UnknownLevelWarning
                     )
                 else:
                     warnings.warn(
-                        (f"`levels` {unknown_levels} were not included in training. "
-                         f"Unknown levels are encoded as NaN, which may cause the "
-                         f"prediction to fail if the regressor does not accept NaN values."),
+                        (f"`levels` {unknown_levels} were not included in training. The resulting "
+                         f"one-hot encoded columns for this feature will be all zeros."),
                          UnknownLevelWarning
                     )
 
@@ -841,6 +841,12 @@ def check_predict_input(
     if forecaster_name in ['ForecasterAutoregMultiSeries', 
                            'ForecasterAutoregMultiVariate',
                            'ForecasterRnn']:
+        if not isinstance(last_window, (pd.Series, pd.DataFrame)):
+            raise TypeError(
+                f"`last_window` must be a pandas Series or DataFrame. "
+                f"Got {type(last_window)}."
+            )
+    else:
         if not isinstance(last_window, pd.DataFrame):
             raise TypeError(
                 f"`last_window` must be a pandas DataFrame. Got {type(last_window)}."
@@ -866,12 +872,6 @@ def check_predict_input(
                      f"    `last_window` columns    : {last_window_cols}\n"
                      f"    `series` columns X train : {series_names_in_}")
                 )
-    else:
-        if not isinstance(last_window, (pd.Series, pd.DataFrame)):
-            raise TypeError(
-                f"`last_window` must be a pandas Series or DataFrame. "
-                f"Got {type(last_window)}."
-            )
 
     # Check last_window len, nulls and index (type and freq)
     if len(last_window) < window_size:
@@ -954,7 +954,12 @@ def check_predict_input(
             # Check exog has many values as distance to max step predicted
             last_step = max(steps) if isinstance(steps, list) else steps
             if len(exog_to_check) < last_step:
-                if forecaster_name in ['ForecasterAutoregMultiSeries']:
+                if forecaster_name in ['ForecasterAutoregMultiSeries']: 
+                    raise ValueError(
+                        (f"{exog_name} must have at least as many values as "
+                         f"steps predicted, {last_step}.")
+                    )
+                else:
                     warnings.warn(
                         (f"{exog_name} doesn't have as many values as steps "
                          f"predicted, {last_step}. Missing values are filled "
@@ -962,28 +967,9 @@ def check_predict_input(
                          f"allow missing values. Prediction method may fail."),
                          MissingValuesWarning
                     )
-                else: 
-                    raise ValueError(
-                        (f"{exog_name} must have at least as many values as "
-                         f"steps predicted, {last_step}.")
-                    )
 
             # Check name/columns are in exog_names_in_
             if isinstance(exog_to_check, pd.DataFrame):
-                col_missing = set(exog_names_in_).difference(set(exog_to_check.columns))
-                if col_missing:
-                    if forecaster_name in ['ForecasterAutoregMultiSeries']:
-                        warnings.warn(
-                            (f"{col_missing} not present in {exog_name}. All "
-                             f"values will be NaN."),
-                             MissingExogWarning
-                        ) 
-                    else:
-                        raise ValueError(
-                            (f"Missing columns in {exog_name}. Expected {exog_names_in_}. "
-                             f"Got {exog_to_check.columns.to_list()}.")
-                        )
-            else:
                 if exog_to_check.name is None:
                     raise ValueError(
                         (f"When {exog_name} is a pandas Series, it must have a name. Got None.")
@@ -1001,6 +987,20 @@ def check_predict_input(
                         raise ValueError(
                             (f"'{exog_to_check.name}' was not observed during training. "
                              f"Exogenous variables must be: {exog_names_in_}.")
+                        )
+            else:
+                col_missing = set(exog_names_in_).difference(set(exog_to_check.columns))
+                if col_missing:
+                    if forecaster_name in ['ForecasterAutoregMultiSeries']:
+                        warnings.warn(
+                            (f"{col_missing} not present in {exog_name}. All "
+                             f"values will be NaN."),
+                             MissingExogWarning
+                        ) 
+                    else:
+                        raise ValueError(
+                            (f"Missing columns in {exog_name}. Expected {exog_names_in_}. "
+                             f"Got {exog_to_check.columns.to_list()}.")
                         )
 
             # Check index dtype and freq
@@ -1025,6 +1025,14 @@ def check_predict_input(
             expected_index = expand_index(last_window.index, 1)[0]
             if expected_index != exog_to_check.index[0]:
                 if forecaster_name in ['ForecasterAutoregMultiSeries']:
+                    raise ValueError(
+                        (f"To make predictions {exog_name} must start one step "
+                         f"ahead of `last_window`.\n"
+                         f"    `last_window` ends at : {last_window.index[-1]}.\n"
+                         f"    {exog_name} starts at : {exog_to_check.index[0]}.\n"
+                         f"     Expected index : {expected_index}.")
+                    )
+                else:
                     warnings.warn(
                         (f"To make predictions {exog_name} must start one step "
                          f"ahead of `last_window`. Missing values are filled "
@@ -1034,14 +1042,6 @@ def check_predict_input(
                          f"     Expected index       : {expected_index}."),
                          MissingValuesWarning
                     )  
-                else:
-                    raise ValueError(
-                        (f"To make predictions {exog_name} must start one step "
-                         f"ahead of `last_window`.\n"
-                         f"    `last_window` ends at : {last_window.index[-1]}.\n"
-                         f"    {exog_name} starts at : {exog_to_check.index[0]}.\n"
-                         f"     Expected index : {expected_index}.")
-                    )
 
     # Checks ForecasterSarimax
     if forecaster_name == 'ForecasterSarimax':
