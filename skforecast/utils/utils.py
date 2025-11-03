@@ -106,9 +106,8 @@ def initialize_lags(
     return lags, lags_names, max_lag
 
 
-def initialize_window_features(
-    window_features: Any
-) -> Union[Optional[list], Optional[list], Optional[int]]:
+def initialize_window_features(window_features: Any) ->Union[Optional[list],
+    Optional[list], Optional[int]]:
     """
     Check window_features argument input and generate the corresponding list.
 
@@ -127,83 +126,63 @@ def initialize_window_features(
         Maximum value of the `window_sizes` attribute of all classes.
     
     """
-
-    needed_atts = ['window_sizes', 'features_names']
-    needed_methods = ['transform_batch', 'transform']
-
-    max_window_sizes = None
+    
     window_features_names = None
     max_size_window_features = None
+    
     if window_features is not None:
-        if isinstance(window_features, list) and len(window_features) < 1:
-            raise ValueError(
-                "Argument `window_features` must contain at least one element."
-            )
         if not isinstance(window_features, list):
-            window_features = [window_features]
-
-        # TODO: Add link to documentation in the error message: how to create a 
-        # custom window feature class
-        max_window_sizes = []
-        window_features_names = []
-        for wf in window_features:
-            wf_name = type(wf).__name__
-            atts_methods = set([a for a in dir(wf)])
-            if not set(needed_atts).issubset(atts_methods):
-                raise ValueError(
-                    (f"{wf_name} must have the attributes: {needed_atts}.")
-                )
-            if not set(needed_methods).issubset(atts_methods):
-                raise ValueError(
-                    (f"{wf_name} must have the methods: {needed_methods}.")
-                )
-            
-            window_sizes = wf.window_sizes
-            if not isinstance(window_sizes, (int, list)):
-                raise TypeError(
-                    (f"Attribute `window_sizes` of {wf_name} must be an int or a list "
-                     f"of ints. Got {type(window_sizes)}.")
-                )
-            
-            if isinstance(window_sizes, int):
-                if window_sizes < 1:
-                    raise ValueError(
-                        (f"If argument `window_sizes` is an integer, it must be equal "
-                         f"to or greater than 1. Got {window_sizes} from {wf_name}.")
-                    )
-                max_window_sizes.append(window_sizes)
-            else:
-                if not all(isinstance(ws, int) for ws in window_sizes) or not all(
-                    ws >= 1 for ws in window_sizes
-                ):                    
-                    raise ValueError(
-                        (f"If argument `window_sizes` is a list, all elements must be integers "
-                         f"equal to or greater than 1. Got {window_sizes} from {wf_name}.")
-                    )
-                max_window_sizes.append(max(window_sizes))
-
-            features_names = wf.features_names
-            if not isinstance(features_names, (str, list)):
-                raise TypeError(
-                    (f"Attribute `features_names` of {wf_name} must be a str or "
-                     f"a list of strings. Got {type(features_names)}.")
-                )
-            if isinstance(features_names, str):
-                window_features_names.append(features_names)
-            else:
-                if not all(isinstance(fn, str) for fn in features_names):
-                    raise TypeError(
-                        (f"If argument `features_names` is a list, all elements "
-                         f"must be strings. Got {features_names} from {wf_name}.")
-                    )
-                window_features_names.extend(features_names)
-
-        max_size_window_features = max(max_window_sizes)
-        if len(set(window_features_names)) != len(window_features_names):
-            raise ValueError(
-                (f"All window features names must be unique. Got {window_features_names}.")
+            raise TypeError(
+                f"`window_features` argument must be a list. Got {type(window_features)}."
             )
-
+        
+        if len(window_features) == 0:
+            raise ValueError("Argument `window_features` must contain at least one class.")
+        
+        window_features_names = []
+        window_sizes = []
+        
+        for feature_class in window_features:
+            # Get feature names from the class
+            if hasattr(feature_class, 'get_feature_names_out'):
+                try:
+                    feature_names = feature_class.get_feature_names_out()
+                    if isinstance(feature_names, np.ndarray):
+                        feature_names = feature_names.tolist()
+                    window_features_names.extend(feature_names)
+                except:
+                    # Fallback if get_feature_names_out() requires fitted state
+                    if hasattr(feature_class, '__class__'):
+                        class_name = feature_class.__class__.__name__
+                        window_features_names.append(f"{class_name}_feature")
+                    else:
+                        window_features_names.append("window_feature")
+            else:
+                # Fallback naming
+                if hasattr(feature_class, '__class__'):
+                    class_name = feature_class.__class__.__name__
+                    window_features_names.append(f"{class_name}_feature")
+                else:
+                    window_features_names.append("window_feature")
+            
+            # Get window size from the class
+            if hasattr(feature_class, 'window_sizes'):
+                sizes = feature_class.window_sizes
+                if isinstance(sizes, (list, tuple, np.ndarray)):
+                    window_sizes.extend(sizes)
+                else:
+                    window_sizes.append(sizes)
+            elif hasattr(feature_class, 'window_size'):
+                window_sizes.append(feature_class.window_size)
+            else:
+                # Default window size if not specified
+                window_sizes.append(1)
+        
+        if window_sizes:
+            max_size_window_features = max(window_sizes)
+        else:
+            max_size_window_features = 1
+    
     return window_features, window_features_names, max_size_window_features
 
 
