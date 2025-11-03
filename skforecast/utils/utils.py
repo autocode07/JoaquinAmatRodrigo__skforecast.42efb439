@@ -361,10 +361,8 @@ def initialize_transformer_series(
     return transformer_series_
 
 
-def check_select_fit_kwargs(
-    regressor: object,
-    fit_kwargs: Optional[dict] = None
-) -> dict:
+def check_select_fit_kwargs(regressor: object, fit_kwargs: Optional[dict]=None
+    ) ->dict:
     """
     Check if `fit_kwargs` is a dict and select only the keys that are used by
     the `fit` method of the regressor.
@@ -383,39 +381,39 @@ def check_select_fit_kwargs(
         regressor after removing the unused keys.
     
     """
-
+    
     if fit_kwargs is None:
-        fit_kwargs = {}
-    else:
-        if not isinstance(fit_kwargs, dict):
-            raise TypeError(
-                f"Argument `fit_kwargs` must be a dict. Got {type(fit_kwargs)}."
-            )
-
-        # Non used keys
-        non_used_keys = [k for k in fit_kwargs.keys()
-                         if k not in inspect.signature(regressor.fit).parameters]
-        if non_used_keys:
-            warnings.warn(
-                (f"Argument/s {non_used_keys} ignored since they are not used by the "
-                 f"regressor's `fit` method."),
-                 IgnoredArgumentWarning
-            )
-
-        if 'sample_weight' in fit_kwargs.keys():
-            warnings.warn(
-                ("The `sample_weight` argument is ignored. Use `weight_func` to pass "
-                 "a function that defines the individual weights for each sample "
-                 "based on its index."),
-                 IgnoredArgumentWarning
-            )
-            del fit_kwargs['sample_weight']
-
-        # Select only the keyword arguments allowed by the regressor's `fit` method.
-        fit_kwargs = {k: v for k, v in fit_kwargs.items()
-                      if k in inspect.signature(regressor.fit).parameters}
-
-    return fit_kwargs
+        return {}
+    
+    if not isinstance(fit_kwargs, dict):
+        raise TypeError(
+            f"`fit_kwargs` must be a dict. Got {type(fit_kwargs)}."
+        )
+    
+    # Get the signature of the regressor's fit method
+    fit_signature = inspect.signature(regressor.fit)
+    valid_params = set(fit_signature.parameters.keys())
+    
+    # Filter fit_kwargs to only include valid parameters
+    valid_fit_kwargs = {}
+    ignored_keys = []
+    
+    for key, value in fit_kwargs.items():
+        if key in valid_params:
+            valid_fit_kwargs[key] = value
+        else:
+            ignored_keys.append(key)
+    
+    # Warn about ignored parameters
+    if ignored_keys:
+        warnings.warn(
+            (f"The following keys in `fit_kwargs` are ignored since they are "
+             f"not used by the `fit` method of the regressor {type(regressor).__name__}: "
+             f"{ignored_keys}."),
+             IgnoredArgumentWarning
+        )
+    
+    return valid_fit_kwargs
 
 
 def check_y(
