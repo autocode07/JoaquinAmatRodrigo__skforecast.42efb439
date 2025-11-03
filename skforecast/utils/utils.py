@@ -146,57 +146,6 @@ def initialize_window_features(
         # custom window feature class
         max_window_sizes = []
         window_features_names = []
-        for wf in window_features:
-            wf_name = type(wf).__name__
-            atts_methods = set([a for a in dir(wf)])
-            if not set(needed_atts).issubset(atts_methods):
-                raise ValueError(
-                    (f"{wf_name} must have the attributes: {needed_atts}.")
-                )
-            if not set(needed_methods).issubset(atts_methods):
-                raise ValueError(
-                    (f"{wf_name} must have the methods: {needed_methods}.")
-                )
-            
-            window_sizes = wf.window_sizes
-            if not isinstance(window_sizes, (int, list)):
-                raise TypeError(
-                    (f"Attribute `window_sizes` of {wf_name} must be an int or a list "
-                     f"of ints. Got {type(window_sizes)}.")
-                )
-            
-            if isinstance(window_sizes, int):
-                if window_sizes < 1:
-                    raise ValueError(
-                        (f"If argument `window_sizes` is an integer, it must be equal "
-                         f"to or greater than 1. Got {window_sizes} from {wf_name}.")
-                    )
-                max_window_sizes.append(window_sizes)
-            else:
-                if not all(isinstance(ws, int) for ws in window_sizes) or not all(
-                    ws >= 1 for ws in window_sizes
-                ):                    
-                    raise ValueError(
-                        (f"If argument `window_sizes` is a list, all elements must be integers "
-                         f"equal to or greater than 1. Got {window_sizes} from {wf_name}.")
-                    )
-                max_window_sizes.append(max(window_sizes))
-
-            features_names = wf.features_names
-            if not isinstance(features_names, (str, list)):
-                raise TypeError(
-                    (f"Attribute `features_names` of {wf_name} must be a str or "
-                     f"a list of strings. Got {type(features_names)}.")
-                )
-            if isinstance(features_names, str):
-                window_features_names.append(features_names)
-            else:
-                if not all(isinstance(fn, str) for fn in features_names):
-                    raise TypeError(
-                        (f"If argument `features_names` is a list, all elements "
-                         f"must be strings. Got {features_names} from {wf_name}.")
-                    )
-                window_features_names.extend(features_names)
 
         max_size_window_features = max(max_window_sizes)
         if len(set(window_features_names)) != len(window_features_names):
