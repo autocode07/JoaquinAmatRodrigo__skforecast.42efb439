@@ -1209,8 +1209,8 @@ def preprocess_last_window(
         last_window_index = last_window.index
     elif isinstance(last_window.index, pd.DatetimeIndex) and last_window.index.freq is None:
         warnings.warn(
-            ("`last_window` has DatetimeIndex index but no frequency. "
-             "Index is overwritten with a RangeIndex of step 1.")
+            ("`last_window` has no DatetimeIndex nor RangeIndex index. "
+             "Index is overwritten with a RangeIndex.")
         )
         last_window_index = pd.RangeIndex(
                                 start = 0,
@@ -1219,8 +1219,8 @@ def preprocess_last_window(
                             )
     else:
         warnings.warn(
-            ("`last_window` has no DatetimeIndex nor RangeIndex index. "
-             "Index is overwritten with a RangeIndex.")
+            ("`last_window` has DatetimeIndex index but no frequency. "
+             "Index is overwritten with a RangeIndex of step 1.")
         )
         last_window_index = pd.RangeIndex(
                                 start = 0,
